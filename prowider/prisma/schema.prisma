@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Service {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  description String?
+  leads       Lead[]
+
+  @@map("services")
+}
+
+model Provider {
+  id              Int              @id @default(autoincrement())
+  name            String           @unique
+  email           String?
+  monthlyQuota    Int              @default(10) @map("monthly_quota")
+  leadsReceived   Int              @default(0) @map("leads_received")
+  allocationIndex Int              @default(0) @map("allocation_index")
+  assignments     LeadAssignment[]
+
+  @@map("providers")
+}
+
+model Lead {
+  id          Int              @id @default(autoincrement())
+  name        String
+  phone       String
+  city        String
+  description String?
+  serviceId   Int              @map("service_id")
+  service     Service          @relation(fields: [serviceId], references: [id])
+  assignments LeadAssignment[]
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@unique([phone, serviceId])
+  @@map("leads")
+}
+
+model LeadAssignment {
+  id         Int      @id @default(autoincrement())
+  leadId     Int      @map("lead_id")
+  providerId Int      @map("provider_id")
+  lead       Lead     @relation(fields: [leadId], references: [id])
+  provider   Provider @relation(fields: [providerId], references: [id])
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  @@unique([leadId, providerId])
+  @@map("lead_assignments")
+}
+
+model AllocationState {
+  id        Int      @id @default(autoincrement())
+  serviceId Int      @unique @map("service_id")
+  nextIndex Int      @default(0) @map("next_index")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("allocation_states")
+}
+
+model WebhookEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("webhook_events")
+}
+
+model QuotaReset {
+  id      Int      @id @default(autoincrement())
+  resetAt DateTime @default(now()) @map("reset_at")
+  resetBy String   @default("webhook") @map("reset_by")
+
+  @@map("quota_resets")
+}
